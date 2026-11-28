@@ -135,6 +135,12 @@ select{height:36px;border:0;border-radius:8px;background:var(--fill);padding:0 8
     <div class="cap">イベント</div>
     <div class="group"><div id="sevs"></div><button class="addrow" id="add">＋ イベントを追加</button></div>
     <div class="foot">色の丸を押すと色が変わります。時間はメイン画面で変更します。</div>
+    <div class="cap">開始</div>
+    <div class="group">
+      <div class="item"><span class="lbl">開始までの時間</span><div class="time"><button class="round" id="prepDec" aria-label="開始までの時間を減らす">−</button><input class="t" id="prep" type="number" inputmode="numeric" min="0" max="60" aria-label="開始までの時間（秒）"><span style="color:var(--sub);font-size:15px">秒</span><button class="round" id="prepInc" aria-label="開始までの時間を増やす">＋</button></div></div>
+      <div class="item"><span class="lbl">開始音</span><select id="ssnd" aria-label="開始音"></select><button class="spk" id="stry" aria-label="開始音を試聴">🔈</button></div>
+    </div>
+    <div class="foot">スタートを押してから最初のイベントが始まるまでの時間と、始まるときに鳴る音です。</div>
     <div class="cap">アラーム</div>
     <div class="group">
       <div class="item"><span class="lbl">鳴動時間</span><div class="time"><button class="round" id="ringDec" aria-label="鳴動時間を減らす">−</button><input class="t" id="ring" type="number" inputmode="numeric" min="0" max="30" aria-label="鳴動時間（秒）"><span style="color:var(--sub);font-size:15px">秒</span><button class="round" id="ringInc" aria-label="鳴動時間を増やす">＋</button></div></div>
@@ -169,7 +175,7 @@ const DEF=[mk('1分運動',[['運動',60,0],['休憩',5,1,'beep']]),mk('HIIT',[[
   mk('サーキット',[['スクワット',40,0],['休憩',20,1],['腕立て',40,2],['休憩',20,1],['プランク',60,4],['長め休憩',120,3,'bell']])];
 const BLANK=()=>mk('新規',[['運動',60,0],['休憩',30,1]]);
 const clone=o=>JSON.parse(JSON.stringify(o));
-const norm=c=>{c.snd=c.snd||'whistle';c.ring=c.ring??3;delete c.vol;c.ev.forEach(e=>e.snd=e.snd||'');return c};
+const norm=c=>{c.snd=c.snd||'whistle';c.ring=c.ring??3;c.prep=c.prep??5;c.ssnd=c.ssnd||'beep';delete c.vol;c.ev.forEach(e=>e.snd=e.snd||'');return c};
 
 /* 保存：IndexedDB、使えなければ Cookie */
 const store=(()=>{let dbp;
@@ -203,7 +209,7 @@ function renderMain(){
   $('total').textContent=`1周 ${fmt(lapSum(cfg))}・終了するまで繰り返し`;renderSeg()}
 const opts=(sel,common)=>(common?`<option value=""${sel===''?' selected':''}>共通（${esc(sndName(cfg.snd))}）</option>`:'')+SNDS.map(([v,l])=>`<option value="${v}"${sel===v?' selected':''}>${l}</option>`).join('');
 function renderSheet(){
-  $('setName').value=cfg.name;$('ring').value=cfg.ring;$('snd').innerHTML=opts(cfg.snd,false);
+  $('setName').value=cfg.name;$('prep').value=cfg.prep;$('ssnd').innerHTML='<option value="none"'+(cfg.ssnd==='none'?' selected':'')+'>なし</option>'+opts(cfg.ssnd,false);$('ring').value=cfg.ring;$('snd').innerHTML=opts(cfg.snd,false);
   $('sevs').innerHTML=cfg.ev.map((e,i)=>`<div class="item evrow" data-i="${i}">
     <button class="sw" data-a="col" style="background:${COL[e.c%COL.length]}" aria-label="色を変更"></button>
     <input class="in" data-a="name" value="${esc(e.n)}" maxlength="20" aria-label="イベント名">
@@ -238,6 +244,11 @@ $('ringInc').addEventListener('click',()=>{cfg.ring=cl(cfg.ring+1,0,30);persist(
 $('ring').addEventListener('change',e=>{cfg.ring=cl(e.target.value,0,30);persist();renderSheet()});
 $('snd').addEventListener('change',e=>{cfg.snd=e.target.value;preview(cfg.snd);persist();renderSheet()});
 $('try').addEventListener('click',()=>preview(cfg.snd));
+$('prepDec').addEventListener('click',()=>{cfg.prep=cl(cfg.prep-1,0,60);persist();renderSheet()});
+$('prepInc').addEventListener('click',()=>{cfg.prep=cl(cfg.prep+1,0,60);persist();renderSheet()});
+$('prep').addEventListener('change',e=>{cfg.prep=cl(e.target.value,0,60);persist();renderSheet()});
+$('ssnd').addEventListener('change',e=>{cfg.ssnd=e.target.value;if(cfg.ssnd!=='none')preview(cfg.ssnd);persist();renderSheet()});
+$('stry').addEventListener('click',()=>{if(cfg.ssnd!=='none')preview(cfg.ssnd)});
 $('del').addEventListener('click',()=>{$('dlgText').textContent=`「${cfg.name}」を削除しますか？`;$('dlg').classList.add('on');$('dlgNo').focus()});
 $('dlgNo').addEventListener('click',()=>$('dlg').classList.remove('on'));
 $('dlgYes').addEventListener('click',()=>{$('dlg').classList.remove('on');const n=cfg.name;slots[cur]=null;
@@ -286,20 +297,20 @@ function alarm(id,sec){if(sec<=0)return;run.classList.add('ring');clearTimeout(r
 function preview(id){initAudio();if(!ac)return;silence();(SND[id]||SND.whistle)(ac.currentTime+.02,PREV(id))}
 
 /* 実行：イベント一覧を無限に繰り返し、周回をカウントアップ */
-let rev=[],pos=-1,lap=0,end=0,left=0,paused=false,timer=null,lastSec=-1,lock=null,elapsed=0,lastT=0,rsnd='whistle',rring=3;
-const curEv=()=>pos<0?{n:'準備',s:5,c:3,snd:'beep'}:rev[pos];
+let rev=[],pos=-1,lap=0,end=0,left=0,paused=false,timer=null,lastSec=-1,lock=null,elapsed=0,lastT=0,rsnd='whistle',rring=3,rprep=5,rssnd='beep';
+const curEv=()=>pos<0?{n:'準備',s:rprep,c:3}:rev[pos];
 function enter(next){if(next){pos++;if(pos>=rev.length)pos=0;if(pos===0)lap++}
   const p=curEv();end=performance.now()+p.s*1000;lastSec=-1;run.style.background=COL[p.c%COL.length];
   $('phase').textContent=p.n;$('lap').textContent=pos<0?'':lap+'周目';
   const nx=rev[(pos+1)%rev.length];$('next').textContent='次：'+nx.n+' '+fmt(nx.s);tick()}
 function tick(){const now=performance.now();if(!paused&&pos>=0)elapsed+=now-lastT;lastT=now;
   const p=curEv();const ms=paused?left:end-now;
-  if(ms<=0){alarm(pos<0?'beep':(p.snd||rsnd),pos<0?Math.min(1,rring):rring);enter(true);return}
+  if(ms<=0){if(pos<0){if(rssnd!=='none')alarm(rssnd,MEL[rssnd]?PREV(rssnd):1)}else alarm(p.snd||rsnd,rring);enter(true);return}
   const sec=Math.ceil(ms/1000);$('time').textContent=big(sec);
   $('fill').style.width=(ms/(p.s*1000)*100).toFixed(2)+'%';
   run.classList.toggle('warn',sec<=3);$('elapsed').textContent='経過 '+clk(Math.floor(elapsed/1000));lastSec=sec}
 async function start(){initAudio();try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
-  rev=clone(cfg.ev);rsnd=cfg.snd;rring=cfg.ring;pos=-1;lap=0;elapsed=0;lastT=performance.now();paused=false;$('pause').textContent='一時停止';
+  rev=clone(cfg.ev);rsnd=cfg.snd;rring=cfg.ring;rprep=cfg.prep;rssnd=cfg.ssnd;pos=-1;lap=0;elapsed=0;lastT=performance.now();paused=false;$('pause').textContent='一時停止';
   run.className='on';enter(false);clearInterval(timer);timer=setInterval(tick,100)}
 function togglePause(){if(paused){end=performance.now()+left;paused=false;$('pause').textContent='一時停止'}
   else{left=end-performance.now();paused=true;silence();$('pause').textContent='再開'}tick()}

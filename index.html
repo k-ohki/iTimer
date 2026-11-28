@@ -52,7 +52,7 @@ h1{margin:0}.logo svg{display:block;width:44px;height:44px}.sr{position:absolute
 .round{width:36px;height:36px;border:0;border-radius:50%;background:var(--fill);color:var(--blue);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .t{width:2.3ch;box-sizing:content-box;padding:0 4px;margin:0;height:40px;border:0;border-radius:8px;background:transparent;-webkit-appearance:none;appearance:none;text-align:center;font:700 24px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
 .t::-webkit-inner-spin-button{-webkit-appearance:none}
-.t:focus{background:var(--fill)}
+.t:focus{background:var(--fill);width:3.4ch}
 .colon{font:700 22px "Barlow Condensed",sans-serif}
 .total{font-size:15px;color:var(--sub);margin:10px 4px 0}
 .go{width:100%;min-height:64px;margin-top:22px;border:0;border-radius:16px;background:var(--blue);color:#fff;font-size:22px;font-weight:700;cursor:pointer}
@@ -222,8 +222,10 @@ $('seg').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b
   load(i);if(!slots[i]){persist();openSheet()}});
 $('evs').addEventListener('click',e=>{const b=e.target.closest('button');const row=b&&b.closest('.item');if(!row)return;
   const ev=cfg.ev[row.dataset.i];ev.s=cl(ev.s+(b.dataset.a==='inc'?5:-5),1,5999);persist();renderMain()});
+/* 3〜4桁は「分秒」とみなす（130→1:30、1500→15:00）。秒欄の60〜99は繰り上げ（90→1:30） */
 $('evs').addEventListener('change',e=>{const row=e.target.closest('.item');if(!row)return;const ev=cfg.ev[row.dataset.i];
-  ev.s=cl(cl(row.querySelector('[data-a=min]').value,0,99)*60+cl(row.querySelector('[data-a=sec]').value,0,59),1,5999);persist();renderMain()});
+  const v=cl(e.target.value,0,9999),m=cl(row.querySelector('[data-a=min]').value,0,99),sc=cl(row.querySelector('[data-a=sec]').value,0,99);
+  ev.s=cl(v>=100?Math.floor(v/100)*60+v%100:m*60+sc,1,5999);persist();renderMain()});
 $('evs').addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
 
 /* 設定シート */

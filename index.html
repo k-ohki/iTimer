@@ -33,7 +33,7 @@ button:disabled{opacity:.35;cursor:default}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .wrap{max-width:640px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .head{display:flex;align-items:center;justify-content:space-between;min-height:56px}
-h1{font-size:32px;line-height:1.05;margin:0;font-weight:800}
+h1{margin:0}.logo svg{display:block;width:44px;height:44px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .icon{width:44px;height:44px;border:0;border-radius:50%;background:var(--fill);color:var(--blue);display:grid;place-items:center;cursor:pointer;flex:none}
 .icon svg{width:24px;height:24px}
 /* プリセット：iOS セグメントコントロール */
@@ -105,7 +105,7 @@ select{height:36px;border:0;border-radius:8px;background:var(--fill);padding:0 8
 @media(prefers-reduced-motion:reduce){#run,#fill,#sheet{transition:none}#run.warn #time{animation:none}}
 </style></head><body>
 <div class="wrap">
-  <div class="head"><h1>インターバル</h1>
+  <div class="head"><h1 class="logo"><span class="sr">インターバルタイマー</span><svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" rx="22" fill="#000"/><text x="50" y="58" text-anchor="middle" font-family="Barlow Condensed,sans-serif" font-weight="800" font-size="46" fill="#ff9500">1:00</text><rect x="16" y="70" width="68" height="9" rx="4.5" fill="#3a3a3c"/><rect x="16" y="70" width="44" height="9" rx="4.5" fill="#fff"/></svg></h1>
     <button class="icon" id="openSet" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg></button></div>
   <div class="seg" id="seg" role="group" aria-label="プリセット"></div>
   <div class="group" id="evs"></div>

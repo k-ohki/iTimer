@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="インターバル">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>インターバルタイマー</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: iOS 標準アプリのように静かで迷わない
+   IDEA: iOS の時計アプリ＋体育館のスコアボード
+   PICTURE: 実行中は画面全体がイベント色、巨大な残り時間と残量バー
+   COLOUR and TYPE: iOS システムカラー（Blue/Orange/Indigo/Teal/Gray、Yellow=警告）／system-ui と Barlow Condensed（数字）
+   LAYOUT: 右上に設定、プリセットのセグメント、イベントの時間、スタート */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--ink:light-dark(#000,#fff);
+  --sub:light-dark(rgba(60,60,67,.6),rgba(235,235,245,.6));--sep:light-dark(rgba(60,60,67,.18),rgba(84,84,88,.6));
+  --fill:light-dark(rgba(118,118,128,.12),rgba(118,118,128,.24));--seg:light-dark(#fff,#636366);
+  --blue:light-dark(#007aff,#0a84ff);--red:light-dark(#ff3b30,#ff453a);--warn:#ffcc00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.wrap{max-width:640px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.head{display:flex;align-items:center;justify-content:space-between;min-height:56px}
+h1{font-size:32px;line-height:1.05;margin:0;font-weight:800}
+.icon{width:44px;height:44px;border:0;border-radius:50%;background:var(--fill);color:var(--blue);display:grid;place-items:center;cursor:pointer;flex:none}
+.icon svg{width:24px;height:24px}
+/* プリセット：iOS セグメントコントロール */
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;background:var(--fill);border-radius:12px;padding:3px;margin:14px 0 22px}
+.seg button{border:0;background:transparent;border-radius:9px;min-height:54px;padding:6px 8px;cursor:pointer;line-height:1.2}
+.seg button[aria-pressed=true]{background:var(--seg);box-shadow:0 2px 8px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+.seg b{display:block;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg small{display:block;font-size:13px;color:var(--sub);white-space:nowrap}
+.seg .empty b{color:var(--sub);font-weight:500}
+.group{background:var(--card);border-radius:12px;overflow:hidden}
+.item{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:10px 14px;min-height:60px}
+.item+.item{border-top:.5px solid var(--sep)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.lbl{flex:1 1 4em;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.time{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+.round{width:36px;height:36px;border:0;border-radius:50%;background:var(--fill);color:var(--blue);font-size:22px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.t{width:2.3ch;box-sizing:content-box;padding:0 4px;margin:0;height:40px;border:0;border-radius:8px;background:transparent;-webkit-appearance:none;appearance:none;text-align:center;font:700 24px "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;-moz-appearance:textfield}
+.t::-webkit-inner-spin-button{-webkit-appearance:none}
+.t:focus{background:var(--fill)}
+.colon{font:700 22px "Barlow Condensed",sans-serif}
+.total{font-size:15px;color:var(--sub);margin:10px 4px 0}
+.go{width:100%;min-height:64px;margin-top:22px;border:0;border-radius:16px;background:var(--blue);color:#fff;font-size:22px;font-weight:700;cursor:pointer}
+.msg{font-size:13px;color:var(--sub);min-height:1.4em;margin:10px 4px 0;text-align:center}
+@media(max-width:400px){.item{padding:10px 12px}}
+/* 設定シート */
+#sheet{position:fixed;inset:0;background:var(--bg);overflow-y:auto;transform:translateY(100%);transition:transform .3s ease;visibility:hidden;z-index:4}
+#sheet.on{transform:none;visibility:visible}
+.bar0{position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;min-height:56px;background:var(--bg);border-bottom:.5px solid var(--sep);z-index:1}
+.bar0 h2{margin:0;font-size:17px}
+.txt{border:0;background:none;color:var(--blue);font-size:17px;min-height:44px;padding:0 4px;cursor:pointer}
+.txt.b{font-weight:700}
+.cap{font-size:13px;color:var(--sub);margin:24px 16px 6px}
+.foot{font-size:13px;color:var(--sub);margin:6px 16px 0}
+.in{flex:1;height:44px;border:0;background:transparent;font-size:17px}
+.sw{width:30px;height:30px;border-radius:50%;border:0;cursor:pointer;flex:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.35)}
+select{height:36px;border:0;border-radius:8px;background:var(--fill);padding:0 8px;font-size:15px;max-width:150px}
+.spk{width:36px;height:36px;border:0;border-radius:50%;background:var(--fill);font-size:18px;cursor:pointer;flex:none}
+.x{width:36px;height:36px;border:0;border-radius:50%;background:transparent;color:var(--sub);font-size:22px;cursor:pointer;flex:none}
+.evrow{flex-wrap:wrap}
+.evrow .in{min-width:120px}
+.evrow .r{display:flex;align-items:center;gap:6px;margin-left:auto}
+.addrow{width:100%;border:0;background:var(--card);color:var(--blue);min-height:50px;text-align:start;padding:0 14px;cursor:pointer;border-top:.5px solid var(--sep)}
+.destroy{width:100%;border:0;background:var(--card);color:var(--red);min-height:50px;border-radius:12px;cursor:pointer}
+.wrap2{max-width:640px;margin:0 auto;padding:0 max(16px,env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+/* 確認ダイアログ（iOS アラート風） */
+#dlg{position:fixed;inset:0;display:none;place-items:center;background:rgba(0,0,0,.4);padding:16px;z-index:6}
+#dlg.on{display:grid}
+#dlg .box{width:270px;border-radius:14px;background:light-dark(rgba(242,242,247,.97),rgba(44,44,46,.97));text-align:center;overflow:hidden}
+#dlg p{margin:0;padding:20px 16px;font-size:15px;font-weight:600}
+#dlg .bt{display:grid;grid-template-columns:1fr 1fr;border-top:.5px solid var(--sep)}
+#dlg .bt button{border:0;background:none;min-height:46px;color:var(--blue);font-size:17px;cursor:pointer}
+#dlg .bt button+button{border-left:.5px solid var(--sep);color:var(--red);font-weight:600}
+/* 実行画面 */
+#run{position:fixed;inset:0;display:none;flex-direction:column;background:#8e8e93;color:#fff;transition:background .35s;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);z-index:8}
+#run.on{display:flex}
+.top{display:flex;justify-content:space-between;align-items:baseline;padding:16px clamp(16px,4vw,40px);gap:12px}
+#phase{font-size:clamp(32px,8vw,72px);font-weight:800;line-height:1;overflow-wrap:anywhere}
+#lap{font:800 clamp(28px,6vw,56px) "Barlow Condensed",system-ui,sans-serif;white-space:nowrap}
+#time{flex:1;display:grid;place-items:center;font:800 clamp(110px,30vw,400px)/.9 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.meter{height:clamp(48px,11vh,120px);margin:0 clamp(16px,4vw,40px);border-radius:14px;background:rgba(0,0,0,.25);overflow:hidden}
+#fill{height:100%;width:100%;background:#fff;border-radius:14px;transition:width .2s linear,background .2s}
+#run.warn #fill{background:var(--warn)}#run.warn #time{color:var(--warn);animation:pulse 1s steps(2) infinite}
+#run.ring{box-shadow:inset 0 0 0 clamp(10px,2.5vw,24px) var(--warn)}
+.info{display:flex;justify-content:space-between;gap:12px;padding:10px clamp(16px,4vw,40px);font-size:clamp(15px,2.6vw,22px);opacity:.9;min-height:2em}
+#elapsed{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl{display:flex;gap:10px;padding:8px clamp(16px,4vw,40px) 20px}
+.ctl button{flex:1;min-height:60px;border:0;border-radius:14px;background:rgba(255,255,255,.22);color:#fff;font-size:19px;font-weight:700;cursor:pointer}
+@keyframes pulse{50%{opacity:.45}}
+@media(prefers-reduced-motion:reduce){#run,#fill,#sheet{transition:none}#run.warn #time{animation:none}}
+</style></head><body>
+<div class="wrap">
+  <div class="head"><h1>インターバル</h1>
+    <button class="icon" id="openSet" aria-label="設定"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="3.6" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg></button></div>
+  <div class="seg" id="seg" role="group" aria-label="プリセット"></div>
+  <div class="group" id="evs"></div>
+  <div class="total" id="total"></div>
+  <button class="go" id="go">スタート</button>
+  <div class="msg" id="msg" aria-live="polite"></div>
+</div>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetT">
+  <div class="bar0"><span style="width:60px"></span><h2 id="sheetT">プリセットの設定</h2><button class="txt b" id="closeSet">完了</button></div>
+  <div class="wrap2">
+    <div class="cap">名前</div>
+    <div class="group"><div class="item"><input class="in" id="setName" maxlength="12" aria-label="プリセット名"></div></div>
+    <div class="cap">イベント</div>
+    <div class="group"><div id="sevs"></div><button class="addrow" id="add">＋ イベントを追加</button></div>
+    <div class="foot">色の丸を押すと色が変わります。時間はメイン画面で変更します。</div>
+    <div class="cap">アラーム</div>
+    <div class="group">
+      <div class="item"><span class="lbl">鳴動時間</span><div class="time"><button class="round" id="ringDec" aria-label="鳴動時間を減らす">−</button><input class="t" id="ring" type="number" inputmode="numeric" min="0" max="30" aria-label="鳴動時間（秒）"><span style="color:var(--sub);font-size:15px">秒</span><button class="round" id="ringInc" aria-label="鳴動時間を増やす">＋</button></div></div>
+      <div class="item"><span class="lbl">アラーム音</span><select id="snd" aria-label="アラーム音"></select><button class="spk" id="try" aria-label="試聴">🔈</button></div>
+    </div>
+    <div class="foot">各イベントの終了時に鳴ります。イベントごとに別の音にもできます。</div>
+    <div class="cap">&nbsp;</div>
+    <button class="destroy" id="del">このプリセットを削除</button>
+    <div class="foot">変更は自動で保存されます。</div>
+  </div>
+</div>
+
+<div id="dlg" role="alertdialog" aria-modal="true"><div class="box"><p id="dlgText"></p>
+  <div class="bt"><button id="dlgNo">キャンセル</button><button id="dlgYes">削除</button></div></div></div>
+
+<div id="run" aria-live="polite">
+  <div class="top"><div id="phase">準備</div><div id="lap"></div></div>
+  <div id="time">5</div>
+  <div class="meter"><div id="fill"></div></div>
+  <div class="info"><span id="next"></span><span id="elapsed"></span></div>
+  <div class="ctl"><button id="pause">一時停止</button><button id="skip">スキップ</button><button id="stop">終了</button></div>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const COL=['#ff9500','#007aff','#5856d6','#8e8e93','#30b0c7'];
+const SNDS=[['whistle','ホイッスル'],['buzzer','試合ブザー'],['bell','ゴング'],['beep','電子音ピピッ'],['siren','サイレン']];
+const sndName=id=>(SNDS.find(s=>s[0]===id)||SNDS[0])[1];
+const mk=(name,ev,snd='whistle')=>({name,ring:3,snd,ev:ev.map(([n,s,c,x=''])=>({n,s,c,snd:x}))});
+const DEF=[mk('1分運動',[['運動',60,0],['休憩',5,1,'beep']]),mk('HIIT',[['運動',40,0],['休憩',20,1,'bell']],'buzzer'),
+  mk('サーキット',[['スクワット',40,0],['休憩',20,1],['腕立て',40,2],['休憩',20,1],['プランク',60,4],['長め休憩',120,3,'bell']])];
+const BLANK=()=>mk('新規',[['運動',60,0],['休憩',30,1]]);
+const clone=o=>JSON.parse(JSON.stringify(o));
+const norm=c=>{c.snd=c.snd||'whistle';c.ring=c.ring??3;delete c.vol;c.ev.forEach(e=>e.snd=e.snd||'');return c};
+
+/* 保存：IndexedDB、使えなければ Cookie */
+const store=(()=>{let dbp;
+  try{dbp=new Promise((ok,ng)=>{const r=indexedDB.open('itimer',1);r.onupgradeneeded=()=>r.result.createObjectStore('slots');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)})}catch(e){dbp=Promise.reject(e)}
+  dbp.catch(()=>{});
+  const idb=(mode,fn)=>dbp.then(db=>new Promise((ok,ng)=>{const t=db.transaction('slots',mode),q=fn(t.objectStore('slots'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ng(t.error)}));
+  const ck={get:i=>{const m=document.cookie.match(new RegExp('(?:^|; )itimer'+i+'=([^;]*)'));return m?JSON.parse(decodeURIComponent(m[1])):undefined},
+    set:(i,v)=>{document.cookie=`itimer${i}=${encodeURIComponent(JSON.stringify(v))};max-age=31536000;path=/;SameSite=Lax`}};
+  return{get:i=>idb('readonly',s=>s.get(i)).catch(()=>{try{return ck.get(i)}catch(e){return undefined}}),
+    set:(i,v)=>idb('readwrite',s=>s.put(v,i)).catch(()=>ck.set(i,v))}})();
+
+let slots=[null,null,null],cur=0,cfg=BLANK();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=s=>s>=60?Math.floor(s/60)+'分'+(s%60?s%60+'秒':''):s+'秒';
+const big=s=>s>=60?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):String(s);
+const clk=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+const cl=(v,a,b)=>Math.min(b,Math.max(a,Math.round(+v||0)));
+const say=t=>{$('msg').textContent=t};
+const lapSum=c=>c.ev.reduce((a,e)=>a+e.s,0);
+function persist(){const i=cur,v=clone(cfg);slots[i]=v;store.set(i,v).catch(()=>say('このブラウザでは保存できません'));renderSeg()}
+
+function renderSeg(){$('seg').innerHTML=slots.map((s,i)=>s
+  ?`<button data-s="${i}" aria-pressed="${i===cur}"><b>${esc(s.name||'無題')}</b><small>${s.ev.length}種・${fmt(lapSum(s))}</small></button>`
+  :`<button class="empty" data-s="${i}" aria-pressed="${i===cur}"><b>＋ 新規</b><small>空き</small></button>`).join('')}
+function renderMain(){
+  $('evs').innerHTML=cfg.ev.map((e,i)=>`<div class="item" data-i="${i}"><span class="dot" style="background:${COL[e.c%COL.length]}"></span><span class="lbl">${esc(e.n)}</span>
+    <div class="time"><button class="round" data-a="dec" aria-label="${esc(e.n)}を5秒減らす">−</button>
+    <input class="t" data-a="min" type="number" inputmode="numeric" min="0" max="99" value="${Math.floor(e.s/60)}" aria-label="${esc(e.n)} 分"><span class="colon">:</span>
+    <input class="t" data-a="sec" type="number" inputmode="numeric" min="0" max="59" value="${String(e.s%60).padStart(2,'0')}" aria-label="${esc(e.n)} 秒">
+    <button class="round" data-a="inc" aria-label="${esc(e.n)}を5秒増やす">＋</button></div></div>`).join('');
+  $('total').textContent=`1周 ${fmt(lapSum(cfg))}・終了するまで繰り返し`;renderSeg()}
+const opts=(sel,common)=>(common?`<option value=""${sel===''?' selected':''}>共通（${esc(sndName(cfg.snd))}）</option>`:'')+SNDS.map(([v,l])=>`<option value="${v}"${sel===v?' selected':''}>${l}</option>`).join('');
+function renderSheet(){
+  $('setName').value=cfg.name;$('ring').value=cfg.ring;$('snd').innerHTML=opts(cfg.snd,false);
+  $('sevs').innerHTML=cfg.ev.map((e,i)=>`<div class="item evrow" data-i="${i}">
+    <button class="sw" data-a="col" style="background:${COL[e.c%COL.length]}" aria-label="色を変更"></button>
+    <input class="in" data-a="name" value="${esc(e.n)}" maxlength="20" aria-label="イベント名">
+    <div class="r"><select data-a="snd" aria-label="終了音">${opts(e.snd,true)}</select><button class="spk" data-a="try" aria-label="終了音を試聴">🔈</button>
+    <button class="x" data-a="del" aria-label="イベントを削除" ${cfg.ev.length<2?'disabled':''}>×</button></div></div>`).join('')}
+function load(i){cur=i;cfg=norm(clone(slots[i]||BLANK()));say('');renderMain();if($('sheet').classList.contains('on'))renderSheet()}
+
+/* メイン：プリセット切替と時間だけ */
+$('seg').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;const i=+b.dataset.s;
+  load(i);if(!slots[i]){persist();openSheet()}});
+$('evs').addEventListener('click',e=>{const b=e.target.closest('button');const row=b&&b.closest('.item');if(!row)return;
+  const ev=cfg.ev[row.dataset.i];ev.s=cl(ev.s+(b.dataset.a==='inc'?5:-5),1,5999);persist();renderMain()});
+$('evs').addEventListener('change',e=>{const row=e.target.closest('.item');if(!row)return;const ev=cfg.ev[row.dataset.i];
+  ev.s=cl(cl(row.querySelector('[data-a=min]').value,0,99)*60+cl(row.querySelector('[data-a=sec]').value,0,59),1,5999);persist();renderMain()});
+$('evs').addEventListener('focusin',e=>{if(e.target.select)e.target.select()});
+
+/* 設定シート */
+function openSheet(){renderSheet();$('sheet').classList.add('on');$('closeSet').focus()}
+function closeSheet(){$('sheet').classList.remove('on');renderMain();$('openSet').focus()}
+$('openSet').addEventListener('click',openSheet);$('closeSet').addEventListener('click',closeSheet);
+$('setName').addEventListener('input',e=>{cfg.name=e.target.value.trim()||'無題';persist()});
+$('sevs').addEventListener('click',e=>{const b=e.target.closest('button');const row=b&&b.closest('.evrow');if(!row)return;
+  const i=+row.dataset.i,ev=cfg.ev[i],a=b.dataset.a;
+  if(a==='try'){preview(ev.snd||cfg.snd);return}
+  if(a==='col')ev.c=(ev.c+1)%COL.length;if(a==='del')cfg.ev.splice(i,1);persist();renderSheet()});
+$('sevs').addEventListener('change',e=>{const t=e.target,row=t.closest('.evrow');if(!row)return;const ev=cfg.ev[row.dataset.i];
+  if(t.dataset.a==='name')ev.n=t.value.trim()||'イベント';
+  if(t.dataset.a==='snd'){ev.snd=t.value;preview(ev.snd||cfg.snd)}persist();renderSheet()});
+$('add').addEventListener('click',()=>{cfg.ev.push({n:'イベント'+(cfg.ev.length+1),s:30,c:cfg.ev.length%COL.length,snd:''});persist();renderSheet()});
+$('ringDec').addEventListener('click',()=>{cfg.ring=cl(cfg.ring-1,0,30);persist();renderSheet()});
+$('ringInc').addEventListener('click',()=>{cfg.ring=cl(cfg.ring+1,0,30);persist();renderSheet()});
+$('ring').addEventListener('change',e=>{cfg.ring=cl(e.target.value,0,30);persist();renderSheet()});
+$('snd').addEventListener('change',e=>{cfg.snd=e.target.value;preview(cfg.snd);persist();renderSheet()});
+$('try').addEventListener('click',()=>preview(cfg.snd));
+$('del').addEventListener('click',()=>{$('dlgText').textContent=`「${cfg.name}」を削除しますか？`;$('dlg').classList.add('on');$('dlgNo').focus()});
+$('dlgNo').addEventListener('click',()=>$('dlg').classList.remove('on'));
+$('dlgYes').addEventListener('click',()=>{$('dlg').classList.remove('on');const n=cfg.name;slots[cur]=null;
+  store.set(cur,null).catch(()=>{});closeSheet();load(cur);say(`「${n}」を削除しました`)});
+
+/* 音：すべて合成音。体育館・屋外で通りやすい 2〜3kHz 帯と倍音の多い波形を中心に */
+const run=$('run');
+let ac=null,out=null,nodes=[],ringT=null;
+function initAudio(){if(ac){ac.resume();return}try{ac=new (window.AudioContext||window.webkitAudioContext)();
+  const cp=ac.createDynamicsCompressor();cp.threshold.value=-20;cp.ratio.value=8;cp.attack.value=.002;cp.release.value=.1;
+  const mg=ac.createGain();mg.gain.value=1.8;out=ac.createGain();out.connect(cp).connect(mg).connect(ac.destination)}catch(e){ac=null}}
+function osc(type,f){const o=ac.createOscillator();o.type=type;o.frequency.value=f;nodes.push(o);return o}
+function env(t0,a,hold,rel,peak){const g=ac.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(peak,t0+a);g.gain.setValueAtTime(peak,t0+a+hold);g.gain.exponentialRampToValueAtTime(.0001,t0+a+hold+rel);g.connect(out);return g}
+const on=(o,t0,t1)=>{o.start(t0);o.stop(t1)};
+const SND={
+  whistle(t,d){for(let x=0;x<d;x+=.75){const L=Math.max(.15,Math.min(.5,d-x));const g=env(t+x,.01,L-.06,.05,.55);
+    const am=ac.createGain();am.gain.value=.65;am.connect(g);const o=osc('sine',3100),o2=osc('triangle',6200),lfo=osc('sine',30);
+    const fd=ac.createGain();fd.gain.value=160;const ad=ac.createGain();ad.gain.value=.35;lfo.connect(fd).connect(o.frequency);lfo.connect(ad).connect(am.gain);
+    const h=ac.createGain();h.gain.value=.15;o.connect(am);o2.connect(h).connect(am);[o,o2,lfo].forEach(n=>on(n,t+x,t+x+L+.06))}},
+  buzzer(t,d){const g=env(t,.01,Math.max(.1,d-.1),.06,.28);for(const f of[392,415,784,1568]){const o=osc('sawtooth',f);o.connect(g);on(o,t,t+d)}},
+  bell(t,d){for(let x=0;x<d;x+=1.4)for(const y of[0,.3]){if(x+y>=d)continue;const s=t+x+y;
+    for(const[m,p]of[[1,.45],[2.76,.3],[5.4,.22],[8.93,.12]]){const g=env(s,.002,0,1.1,p);const o=osc('sine',650*m);o.connect(g);on(o,s,s+1.2)}}},
+  beep(t,d){for(let x=0;x<d;x+=.5)for(const y of[0,.16]){const s=t+x+y;const g=env(s,.004,.08,.02,.45);const o=osc('square',2730);o.connect(g);on(o,s,s+.12)}},
+  siren(t,d){const o=osc('square',900);o.frequency.setValueAtTime(900,t);for(let x=0;x<d;x+=.8){o.frequency.linearRampToValueAtTime(1800,t+x+.4);o.frequency.linearRampToValueAtTime(900,t+x+.8)}
+    const g=env(t,.02,Math.max(.1,d-.1),.06,.3);o.connect(g);on(o,t,t+d)}
+};
+function silence(){for(const n of nodes){try{n.stop()}catch(e){}}nodes=[];run.classList.remove('ring');clearTimeout(ringT)}
+function alarm(id,sec){if(sec<=0)return;run.classList.add('ring');clearTimeout(ringT);ringT=setTimeout(()=>run.classList.remove('ring'),sec*1000);
+  if(!ac)return;if(nodes.length>600)nodes=nodes.slice(-300);(SND[id]||SND.whistle)(ac.currentTime+.02,sec)}
+function preview(id){initAudio();if(!ac)return;silence();(SND[id]||SND.whistle)(ac.currentTime+.02,1.6)}
+const tick3=()=>{if(!ac)return;const t=ac.currentTime;const g=env(t,.003,.05,.03,.35);const o=osc('square',2000);o.connect(g);on(o,t,t+.1)};
+
+/* 実行：イベント一覧を無限に繰り返し、周回をカウントアップ */
+let rev=[],pos=-1,lap=0,end=0,left=0,paused=false,timer=null,lastSec=-1,lock=null,elapsed=0,lastT=0,rsnd='whistle',rring=3;
+const curEv=()=>pos<0?{n:'準備',s:5,c:3,snd:'beep'}:rev[pos];
+function enter(next){if(next){pos++;if(pos>=rev.length)pos=0;if(pos===0)lap++}
+  const p=curEv();end=performance.now()+p.s*1000;lastSec=-1;run.style.background=COL[p.c%COL.length];
+  $('phase').textContent=p.n;$('lap').textContent=pos<0?'':lap+'周目';
+  const nx=rev[(pos+1)%rev.length];$('next').textContent='次：'+nx.n+' '+fmt(nx.s);tick()}
+function tick(){const now=performance.now();if(!paused&&pos>=0)elapsed+=now-lastT;lastT=now;
+  const p=curEv();const ms=paused?left:end-now;
+  if(ms<=0){alarm(pos<0?'beep':(p.snd||rsnd),pos<0?Math.min(1,rring):rring);enter(true);return}
+  const sec=Math.ceil(ms/1000);$('time').textContent=big(sec);
+  $('fill').style.width=(ms/(p.s*1000)*100).toFixed(2)+'%';
+  run.classList.toggle('warn',sec<=3);$('elapsed').textContent='経過 '+clk(Math.floor(elapsed/1000));
+  if(sec!==lastSec&&sec<=3&&!paused&&!run.classList.contains('ring'))tick3();lastSec=sec}
+async function start(){initAudio();try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+  rev=clone(cfg.ev);rsnd=cfg.snd;rring=cfg.ring;pos=-1;lap=0;elapsed=0;lastT=performance.now();paused=false;$('pause').textContent='一時停止';
+  run.className='on';enter(false);clearInterval(timer);timer=setInterval(tick,100)}
+function togglePause(){if(paused){end=performance.now()+left;paused=false;$('pause').textContent='一時停止'}
+  else{left=end-performance.now();paused=true;silence();$('pause').textContent='再開'}tick()}
+function stop(){clearInterval(timer);silence();run.className='';try{lock?.release()}catch(e){}lock=null;
+  if(lap)say(`${lap}周目で終了・経過 ${clk(Math.floor(elapsed/1000))}`)}
+$('go').addEventListener('click',start);
+$('pause').addEventListener('click',togglePause);
+$('skip').addEventListener('click',()=>{paused=false;$('pause').textContent='一時停止';silence();enter(true)});
+$('stop').addEventListener('click',stop);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if($('dlg').classList.contains('on')){$('dlg').classList.remove('on');return}if($('sheet').classList.contains('on')){closeSheet();return}}
+  if(!run.classList.contains('on'))return;
+  if(e.code==='Space'){e.preventDefault();togglePause()}if(e.key==='Escape')stop()});
+
+(async()=>{let first=true;
+  for(let i=0;i<3;i++){const v=await store.get(i);if(v!==undefined)first=false;slots[i]=v?norm(v):null}
+  if(first){slots=clone(DEF);for(let i=0;i<3;i++)store.set(i,slots[i]).catch(()=>{})}
+  load(0)})();
+renderMain();
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body></html>

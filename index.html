@@ -255,7 +255,6 @@ function silence(){for(const n of nodes){try{n.stop()}catch(e){}}nodes=[];run.cl
 function alarm(id,sec){if(sec<=0)return;run.classList.add('ring');clearTimeout(ringT);ringT=setTimeout(()=>run.classList.remove('ring'),sec*1000);
   if(!ac)return;if(nodes.length>600)nodes=nodes.slice(-300);(SND[id]||SND.whistle)(ac.currentTime+.02,sec)}
 function preview(id){initAudio();if(!ac)return;silence();(SND[id]||SND.whistle)(ac.currentTime+.02,1.6)}
-const tick3=()=>{if(!ac)return;const t=ac.currentTime;const g=env(t,.003,.05,.03,.35);const o=osc('square',2000);o.connect(g);on(o,t,t+.1)};
 
 /* 実行：イベント一覧を無限に繰り返し、周回をカウントアップ */
 let rev=[],pos=-1,lap=0,end=0,left=0,paused=false,timer=null,lastSec=-1,lock=null,elapsed=0,lastT=0,rsnd='whistle',rring=3;
@@ -269,8 +268,7 @@ function tick(){const now=performance.now();if(!paused&&pos>=0)elapsed+=now-last
   if(ms<=0){alarm(pos<0?'beep':(p.snd||rsnd),pos<0?Math.min(1,rring):rring);enter(true);return}
   const sec=Math.ceil(ms/1000);$('time').textContent=big(sec);
   $('fill').style.width=(ms/(p.s*1000)*100).toFixed(2)+'%';
-  run.classList.toggle('warn',sec<=3);$('elapsed').textContent='経過 '+clk(Math.floor(elapsed/1000));
-  if(sec!==lastSec&&sec<=3&&!paused&&!run.classList.contains('ring'))tick3();lastSec=sec}
+  run.classList.toggle('warn',sec<=3);$('elapsed').textContent='経過 '+clk(Math.floor(elapsed/1000));lastSec=sec}
 async function start(){initAudio();try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
   rev=clone(cfg.ev);rsnd=cfg.snd;rring=cfg.ring;pos=-1;lap=0;elapsed=0;lastT=performance.now();paused=false;$('pause').textContent='一時停止';
   run.className='on';enter(false);clearInterval(timer);timer=setInterval(tick,100)}

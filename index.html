@@ -101,6 +101,18 @@ select{height:36px;border:0;border-radius:8px;background:var(--fill);padding:0 8
 #elapsed{font-variant-numeric:tabular-nums;white-space:nowrap}
 .ctl{display:flex;gap:10px;padding:8px clamp(16px,4vw,40px) 20px}
 .ctl button{flex:1;min-height:60px;border:0;border-radius:14px;background:rgba(255,255,255,.22);color:#fff;font-size:19px;font-weight:700;cursor:pointer}
+#time{min-height:0;overflow:hidden}
+/* スマホ横向き：高さが足りないので縦方向を詰め、バーを画面の約1/3に */
+@media(orientation:landscape) and (max-height:600px){
+  #run{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+  .top{padding:6px 20px 0}
+  #phase{font-size:clamp(20px,9vh,44px)}#phase{font-size:clamp(20px,9dvh,44px)}
+  #lap{font-size:clamp(20px,9vh,44px)}#lap{font-size:clamp(20px,9dvh,44px)}
+  #time{font-size:28vh;font-size:28dvh;line-height:1}
+  .meter{height:33vh;height:33dvh;margin:0 20px}
+  .info{padding:4px 20px;font-size:15px;min-height:0}
+  .ctl{padding:4px 20px 8px}.ctl button{min-height:44px;font-size:17px}
+}
 @keyframes pulse{50%{opacity:.45}}
 @media(prefers-reduced-motion:reduce){#run,#fill,#sheet{transition:none}#run.warn #time{animation:none}}
 </style></head><body>
